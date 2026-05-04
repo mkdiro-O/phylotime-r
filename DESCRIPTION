@@ -1,0 +1,33 @@
+Package: phylotime
+Title: Interactive Longitudinal Microbiome Visualization
+Version: 0.0.1
+Authors@R:
+    c(
+        person("Kris", "Sankaran", , "ksankaran@wisc.edu", role = c("aut", "cre", "fnd"),
+               comment = c(ORCID = "0000-0002-9415-1971")),
+        person("Megan", "Kuo", , "", role = c("aut"))
+    )
+Description: Interactive visualization of longitudinal microbiome data combining
+    a phylobar tree, PCA scatter plot, and timesearcher line plot. Users hover or
+    lock tree nodes to display average abundance over time, and brush subjects on
+    the PCA to filter the time series.
+License: GPL (>= 3)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Depends:
+    R (>= 4.1.0)
+Imports:
+    htmlwidgets,
+    stats
+VignetteBuilder: knitr
+Suggests:
+    alto,
+    BiocStyle,
+    dplyr,
+    knitr,
+    LUPINE,
+    phyloseq,
+    rmarkdown,
+    stringr,
+    testthat (>= 3.0.0)
