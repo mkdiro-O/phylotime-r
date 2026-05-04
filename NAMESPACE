@@ -1,0 +1,4 @@
+export(phylotime)
+importFrom(htmlwidgets, createWidget)
+importFrom(stats, prcomp)
+importFrom(stats, var)

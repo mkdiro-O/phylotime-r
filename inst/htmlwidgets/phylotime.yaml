@@ -1,0 +1,10 @@
+dependencies:
+  - name: d3
+    version: 7.8.5
+    src: htmlwidgets
+    script: d3.v7.min.js
+  - name: phylotime-lib
+    version: 0.0.1
+    src: htmlwidgets
+    script: phylotime-R.min.js
+    stylesheet: phylotime.css

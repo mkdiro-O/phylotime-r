@@ -1,0 +1,160 @@
+---
+title: "Vaginal microbiome dynamics during pregnancy"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{vm}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r knitr_options, include = FALSE}
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    message = FALSE,
+    eval = requireNamespace("alto", quietly = TRUE)
+)
+```
+
+# Overview
+
+The vaginal microbiome undergoes compositional changes during pregnancy, and
+these shifts may be linked to birth outcomes. Using the dataset from the
+[`alto` R package](https://lasy.github.io/alto/) (`vm_data`), we visualize
+the vaginal microbiome across pregnancy trimesters for 120 subjects, grouped
+by birth outcome (preterm vs term).
+
+The phylotime visualization links a taxonomy tree, PCA scatter plot, and time
+series to help identify taxa whose temporal dynamics differ between preterm
+and term births.
+
+# Setup
+
+```{r setup}
+library(phylotime)
+library(alto)
+library(dplyr)
+library(stringr)
+```
+
+# Data Loading
+
+The `vm_data` dataset contains an OTU count matrix, a taxonomy table, and
+sample metadata including subject IDs, gestational week, and birth outcome.
+
+```{r data}
+data(vm_data)
+counts <- vm_data$counts
+tax    <- vm_data$taxonomy
+si     <- vm_data$sample_info
+```
+
+# Data Preparation
+
+We bin gestational weeks into trimesters and keep subjects with samples in at
+least two trimesters. OTU names (which are long DNA sequences) are shortened
+to readable labels.
+
+```{r prepare}
+si$sample_id  <- as.character(si$SampleID)
+si$subject    <- as.character(si$SubjectID)
+si$trimester  <- cut(si$GW,
+    breaks = c(1, 13, 27, 41),
+    labels = c("Trim1", "Trim2", "Trim3")
+)
+si$outcome <- as.character(si$Outcome)
+
+trimesters <- c("Trim1", "Trim2", "Trim3")
+
+# Keep subjects with at least 2 trimesters covered
+keep <- si |>
+    group_by(subject) |>
+    summarize(n_trim = n_distinct(trimester), outcome = outcome[1]) |>
+    filter(n_trim >= 2) |>
+    pull(subject)
+
+si <- si |> filter(subject %in% keep)
+subjects <- sort(unique(si$subject))
+
+# Shorten OTU names
+short_names <- paste0("OTU_", seq_len(ncol(counts)))
+colnames(counts) <- short_names
+rownames(tax) <- short_names
+```
+
+For each subject-trimester pair, we average the available samples into a
+single abundance profile.
+
+```{r flatten}
+sub_meta <- si |> distinct(subject, outcome)
+
+rows_list <- list()
+subj_vec  <- c()
+time_vec  <- c()
+grp_vec   <- c()
+
+for (sid in subjects) {
+    for (tri in trimesters) {
+        rows <- si |> filter(subject == sid, trimester == tri)
+        if (nrow(rows) == 0) next
+        samps <- as.character(rows$sample_id)
+        samps <- samps[samps %in% rownames(counts)]
+        if (length(samps) == 0) next
+        vals <- if (length(samps) == 1) {
+            as.numeric(counts[samps, ])
+        } else {
+            colMeans(counts[samps, , drop = FALSE])
+        }
+        rows_list[[length(rows_list) + 1]] <- vals
+        subj_vec <- c(subj_vec, sid)
+        time_vec <- c(time_vec, tri)
+        grp_vec  <- c(grp_vec, sub_meta$outcome[sub_meta$subject == sid])
+    }
+}
+
+x <- do.call(rbind, rows_list)
+colnames(x) <- short_names
+```
+
+# Taxonomy Cleaning
+
+We strip single-character prefixes and replace empty strings with `NA`.
+
+```{r taxonomy}
+rank_cols <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus")
+tax_mat <- as.matrix(tax[, rank_cols])
+
+for (rc in colnames(tax_mat)) {
+    tax_mat[, rc] <- str_replace(tax_mat[, rc], "^[a-z]__", "")
+    tax_mat[, rc] <- ifelse(tax_mat[, rc] %in% c("", "__"),
+                            NA_character_, tax_mat[, rc])
+}
+```
+
+# Visualization
+
+The `group` argument separates preterm and term births in the PCA panel. The
+time axis shows trimesters.
+
+```{r visualize}
+phylotime(x, tax_mat,
+    subject_id = subj_vec,
+    timepoint  = time_vec,
+    group      = grp_vec,
+    time_label = "Trimester"
+)
+```
+
+## Interpretation
+
+The PCA panel reveals whether preterm and term subjects follow distinct
+microbiome trajectories across trimesters. Hovering over tree nodes shows
+which taxa drive the separation — for example, Lactobacillus species typically
+dominate the vaginal microbiome, and shifts in their abundance may signal
+changes associated with preterm birth risk.
+
+# Session Info
+
+```{r session}
+sessionInfo()
+```

@@ -1,0 +1,134 @@
+---
+title: "Antibiotic treatment and recovery of the gut microbiome"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{abt}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r knitr_options, include = FALSE}
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    message = FALSE,
+    eval = requireNamespace("phyloseq", quietly = TRUE)
+)
+```
+
+# Overview
+
+Antibiotic treatment can dramatically reshape the gut microbiome, and the
+degree of recovery after treatment cessation is a key clinical question. This
+dataset, stored as a phyloseq object, tracks the gut microbiome of three
+subjects through seven phases: before antibiotics, during two courses of
+ciprofloxacin (Cp), and during the recovery windows in between and after
+treatment.
+
+We use phylotime to visualize how microbial composition changes across
+treatment phases and to identify taxa that are depleted during antibiotic
+exposure and those that recover afterward.
+
+# Setup
+
+```{r setup}
+library(phylotime)
+library(phyloseq)
+library(dplyr)
+library(stringr)
+```
+
+# Data Loading
+
+The ABT data is a phyloseq object containing OTU counts, sample metadata
+(subject, treatment phase), and taxonomic annotations. The treatment phases
+define the temporal axis.
+
+```{r data}
+load(system.file("extdata", "abt.rda", package = "phylotime"))
+
+sd  <- as.data.frame(sample_data(abt))
+sd$sample_id <- rownames(sd)
+otu <- as.matrix(otu_table(abt))
+tax <- as.data.frame(tax_table(abt))
+```
+
+# Data Preparation
+
+The treatment phases serve as ordered timepoints. For each subject-phase
+combination, we average multiple samples to produce a single abundance profile.
+
+```{r prepare}
+phases <- c("Pre Cp", "1st Cp", "1st WPC", "Interim",
+            "2nd Cp", "2nd WPC", "Post Cp")
+
+subjects  <- sort(unique(sd$ind))
+otu_names <- taxa_names(abt)
+
+# Build flat matrix: one row per subject-phase pair
+rows_list <- list()
+subj_vec  <- c()
+time_vec  <- c()
+
+for (sid in subjects) {
+    for (ph in phases) {
+        samps <- sd$sample_id[sd$ind == sid & sd$condition == ph]
+        if (length(samps) == 0) next
+        vals <- if (length(samps) == 1) {
+            as.numeric(otu[otu_names, samps])
+        } else {
+            rowMeans(otu[otu_names, samps, drop = FALSE])
+        }
+        rows_list[[length(rows_list) + 1]] <- vals
+        subj_vec <- c(subj_vec, sid)
+        time_vec <- c(time_vec, ph)
+    }
+}
+
+x <- do.call(rbind, rows_list)
+colnames(x) <- otu_names
+```
+
+# Taxonomy Cleaning
+
+We strip any single-character prefixes (e.g., `p__`, `c__`) and mark
+empty strings as `NA`.
+
+```{r taxonomy}
+rank_cols <- c("Domain", "Phylum", "Taxon_3", "Taxon_4",
+               "Taxon_5", "Taxon_6", "Taxon_7")
+tax_mat <- as.matrix(tax[, rank_cols])
+
+for (rc in colnames(tax_mat)) {
+    tax_mat[, rc] <- str_replace(tax_mat[, rc], "^[a-z]__", "")
+    tax_mat[, rc] <- ifelse(tax_mat[, rc] %in% c("", "__"),
+                            NA_character_, tax_mat[, rc])
+}
+```
+
+# Visualization
+
+Since all three subjects received the same treatment, we omit the `group`
+argument. The time axis shows the seven treatment phases in order.
+
+```{r visualize}
+phylotime(x, tax_mat,
+    subject_id = subj_vec,
+    timepoint  = time_vec,
+    time_label = "Phase"
+)
+```
+
+## Interpretation
+
+The PCA panel shows how each subject's microbiome shifts during antibiotic
+treatment and partially returns toward its pre-treatment state. Hovering over
+tree nodes reveals which taxa are most sensitive to ciprofloxacin — for
+example, many Bacteroidetes members drop sharply during treatment phases and
+recover during wash-out periods.
+
+# Session Info
+
+```{r session}
+sessionInfo()
+```

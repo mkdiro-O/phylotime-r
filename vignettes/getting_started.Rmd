@@ -1,0 +1,106 @@
+---
+title: "Getting Started"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{Getting Started}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    message = FALSE
+)
+```
+
+# Overview
+
+phylotime is an interactive visualization package for exploring longitudinal
+microbiome data. It combines three linked panels — a collapsible taxonomy tree,
+a PCA scatter plot, and a timesearcher-style line plot — to help identify taxa
+whose abundance changes over time or differs between groups.
+
+The main function, `phylotime()`, takes a table of abundances, a taxonomy
+table, and vectors identifying subjects and timepoints. An optional group
+variable splits subjects into cohorts (e.g., treatment vs control) for
+comparison.
+
+# Installation
+
+You can install the development version of phylotime from GitHub:
+
+```{r installation, eval = FALSE}
+remotes::install_github("mkdiro-o/phylotime-r")
+```
+
+# Quick Start
+
+The block below applies phylotime to a small random dataset. Hover over tree
+nodes to display average abundance over time, and brush subjects on the PCA
+scatter plot to filter the time series.
+
+```{r quickstart, eval = FALSE}
+library(phylotime)
+
+set.seed(42)
+x <- matrix(rpois(60, 10), nrow = 6, ncol = 10,
+            dimnames = list(NULL, paste0("OTU", 1:10)))
+
+taxonomy <- matrix(
+    c(rep("Bacteria", 10),
+      rep(c("Firmicutes", "Bacteroidetes"), 5),
+      paste0("Class", rep(1:5, each = 2))),
+    nrow = 10,
+    dimnames = list(paste0("OTU", 1:10),
+                    c("Kingdom", "Phylum", "Class"))
+)
+
+phylotime(x, taxonomy,
+    subject_id = rep(c("S1", "S2", "S3"), 2),
+    timepoint  = rep(c("T1", "T2"), each = 3),
+    group      = rep(c("A", "B", "A"), 2)
+)
+```
+
+# Vignettes
+
+The vignettes below apply phylotime to three published microbiome studies,
+each illustrating a different experimental design and time axis.
+
+## [HFHS Diet and the Mouse Microbiome](hfhs.html)
+
+Analyzes 16S rRNA data from 46 mice on either normal or high-fat, high-sugar
+(HFHS) diets across four timepoints (days 0, 1, 4, and 7). The PCA and time
+series panels highlight the divergence between diet groups over time.
+
+## [Antibiotic Treatment and Recovery](abt.html)
+
+Tracks the gut microbiome of three subjects through seven treatment phases,
+including two antibiotic courses and recovery periods. The visualization reveals
+how microbial composition shifts during treatment and partially recovers
+afterward.
+
+## [Vaginal Microbiome During Pregnancy](vm.html)
+
+Examines the vaginal microbiome across trimesters of pregnancy in 120 subjects,
+grouped by birth outcome (preterm vs term). The PCA panel shows whether
+microbiome trajectories differ between groups.
+
+# Function Reference
+
+`phylotime()` accepts the following arguments:
+
+- `x` — Numeric matrix of abundances (samples × OTUs).
+- `taxonomy` — Taxonomy table (OTUs × ranks). Rownames must match `colnames(x)`.
+- `subject_id` — Character vector of subject IDs, one per row of `x`.
+- `timepoint` — Character vector of timepoint labels, one per row of `x`.
+- `group` — Optional character vector of group labels.
+- `palette` — Optional color palette for the tree visualization.
+- `tree_width`, `tree_height` — Dimensions of the tree panel (default 500 × 300).
+- `time_label` — Label for the time axis (default `"Time"`).
+
+```{r session-info}
+sessionInfo()
+```

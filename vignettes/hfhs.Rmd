@@ -1,0 +1,126 @@
+ ---
+title: "The effect of a high-fat high-sugar (HFHS) diet on the mouse microbiome"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{hfhs}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r knitr_options, include = FALSE}
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    message = FALSE,
+    eval = requireNamespace("LUPINE", quietly = TRUE)
+)
+```
+
+# Overview
+
+High-fat, high-sugar (HFHS) diets are known to profoundly alter the gut
+microbiome. Susin et al. (2020) evaluated the effects of diet on the gut
+microbiome of 46 C57BL/6 female mice. The mice were fed either an HFHS diet
+or a normal diet, and fecal samples were collected on days 0, 1, 4, and 7.
+16S rRNA sequencing data were processed with QIIME 1.9.0. The preprocessed
+dataset is available through the
+[`LUPINE` R package](https://github.com/SarithaKodikara/LUPINE).
+
+Here, we use phylotime to build a longitudinal visualization of this dataset.
+The PCA scatter plot separates HFHS and normal diet mice, while the time series
+tracks how individual taxa change abundance over the four-day study period.
+
+# Setup
+
+```{r setup}
+library(phylotime)
+library(LUPINE)
+library(dplyr)
+library(stringr)
+```
+
+# Data Loading
+
+The HFHS dataset is stored in the LUPINE package as `HFHSdata`. It contains
+separate 3D OTU arrays for the HFHS and normal diet groups, along with
+taxonomic annotations.
+
+```{r data}
+data(HFHSdata)
+hfhs   <- HFHSdata$OTUdata_HFHS
+normal <- HFHSdata$OTUdata_Normal
+taxa   <- HFHSdata$filtered_taxonomy
+```
+
+# Data Preparation
+
+`phylotime()` expects a flat samples × OTUs matrix, with `subject_id`,
+`timepoint`, and optional `group` vectors. We flatten the two 3D arrays
+(subjects × OTUs × days) and combine them.
+
+```{r prepare}
+days <- c("Day0", "Day1", "Day4", "Day7")
+hfhs_mice   <- dimnames(hfhs)[[1]]
+normal_mice  <- dimnames(normal)[[1]]
+
+# Flatten each 3D array by stacking time slices
+hfhs_flat   <- do.call(rbind, lapply(1:4, function(t) hfhs[, , t]))
+normal_flat <- do.call(rbind, lapply(1:4, function(t) normal[, , t]))
+
+# Build metadata vectors
+subject_id <- c(rep(hfhs_mice, 4), rep(normal_mice, 4))
+timepoint  <- c(rep(days, each = length(hfhs_mice)),
+                rep(days, each = length(normal_mice)))
+group      <- c(rep("HFHS", length(hfhs_mice) * 4),
+                rep("Normal", length(normal_mice) * 4))
+
+x <- rbind(hfhs_flat, normal_flat)
+```
+
+# Taxonomy Cleaning
+
+The taxonomy table uses prefixed labels (e.g., `k__Bacteria`, `p__Firmicutes`).
+We strip these prefixes and replace empty strings with `NA` so that
+`phylotime()` can build a clean tree hierarchy.
+
+```{r taxonomy}
+tax_clean <- taxa[, c("X2", "X3", "X4", "X5", "X6", "X7", "X8")]
+colnames(tax_clean) <- c("Kingdom", "Phylum", "Class", "Order",
+                          "Family", "Genus", "Species")
+tax_clean[] <- lapply(tax_clean, function(col) {
+    v <- str_replace(col, "^[a-z]__", "")
+    if_else(v == "", NA_character_, v)
+})
+tax_clean <- as.matrix(tax_clean)
+rownames(tax_clean) <- taxa$X1
+```
+
+# Visualization
+
+We can now create the phylotime visualization. The tree shows the taxonomic
+hierarchy, the PCA scatter plot separates samples by diet group, and the time
+series tracks abundance changes from day 0 to day 7.
+
+```{r visualize}
+phylotime(x, tax_clean,
+    subject_id = subject_id,
+    timepoint  = timepoint,
+    group      = group,
+    time_label = "Day"
+)
+```
+
+## Interpretation
+
+Hovering over nodes in the tree reveals how abundance varies over time.
+Selecting a clade (e.g., Bacteroidia or S24-7) highlights the known decrease
+in Bacteroidetes and increase in Firmicutes under the HFHS diet (Jo et al.
+2021, Yang et al. 2024). The PCA panel shows that HFHS and normal mice
+progressively separate over the four-day period, and brushing subsets of mice
+filters the time series to highlight individual trajectories.
+
+# Session Info
+
+```{r session}
+sessionInfo()
+```

@@ -1,0 +1,132 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap');
+
+.phylotime, .phylotime svg text {
+  font-family: Poppins, sans-serif;
+}
+
+/* ── Grid layout ──
+   Left column: tree (top) + PCA (bottom)
+   Right column: timesearcher (full height) */
+.phylotime-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.phylotime-grid-tree {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.phylotime-grid-pca {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.phylotime-grid-ts {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+
+/* Stack vertically when the container is narrow */
+@media (max-width: 900px) {
+  .phylotime-grid {
+    grid-template-columns: 1fr;
+  }
+  .phylotime-grid-tree,
+  .phylotime-grid-pca,
+  .phylotime-grid-ts {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+/* ── Tree ── */
+#tree path {
+  fill: none;
+  stroke: #c4c4c4;
+}
+
+#links path {
+  fill: none;
+}
+
+.phylotime-tree {
+  border: 1px solid #ddd;
+  position: relative;
+}
+
+.phylotime-tree:focus {
+  outline: none;
+}
+
+/* ── PCA ── */
+.point {
+  cursor: pointer;
+}
+
+.point:hover {
+  stroke-width: 2px;
+}
+
+.point.selected {
+  stroke-width: 2px;
+}
+
+.brush .selection {
+  stroke: #333;
+  stroke-width: 1px;
+  fill: steelblue;
+  fill-opacity: 0.2;
+}
+
+/* ── Panels ── */
+.phylotime-panel {
+  border: 1px solid #ddd;
+}
+
+.phylotime-panel svg {
+  display: block;
+}
+
+/* ── Hover label ── */
+.phylotime-hover-label {
+  font-size: 14px;
+  font-weight: bold;
+  min-height: 1.4em;
+  margin-bottom: 4px;
+  color: #333;
+}
+
+/* ── PCA info box ── */
+.phylotime-pca-info {
+  background: #f5f5f5;
+  padding: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  margin-top: 6px;
+  border: 1px solid #ddd;
+}
+
+/* ── Buttons ── */
+.phylotime-btn {
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+/* ── Timesearcher ── */
+.phylotime-ts-status {
+  font-size: 14px;
+  margin-bottom: 6px;
+  color: #555;
+}
+
+.phylotime-ts-container {
+  min-height: 60px;
+}
